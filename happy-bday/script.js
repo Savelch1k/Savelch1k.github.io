@@ -1,14 +1,30 @@
+// === Получаем элементы ===
 const startBtn = document.getElementById('startBtn');
 const startScreen = document.getElementById('startScreen');
 const celebrationScreen = document.getElementById('celebrationScreen');
 const cakeEl = document.getElementById('cake');
 const finalMessage = document.getElementById('finalMessage');
 
+console.log('script.js загружен');
+
+// === Кнопка «Начать» подключается ПЕРВОЙ ===
+if (startBtn && startScreen && celebrationScreen) {
+  startBtn.addEventListener('click', () => {
+    document.body.classList.add('dark');
+    startScreen.classList.add('hidden');
+    celebrationScreen.classList.remove('hidden');
+  });
+} else {
+  console.error('Не найдены элементы стартового экрана', {
+    startBtn, startScreen, celebrationScreen
+  });
+}
+
+// === Свечки ===
 const CANDLE_COUNT = 5;
 let extinguishedCount = 0;
 let flameIdCounter = 0;
 
-// Генерация случайных позиций свечек внутри эллипса верхушки
 function generateCandlePositions(count) {
   const positions = [];
   const cx = 110;
@@ -20,13 +36,11 @@ function generateCandlePositions(count) {
     let placed = false;
 
     for (let attempt = 0; attempt < 500; attempt++) {
-      const u = (Math.random() * 2 - 1) * 0.82; // по горизонтали
+      const u = (Math.random() * 2 - 1) * 0.82;
       const x = cx + u * rx;
 
-      // Не даём свечкам слипаться по ширине
       if (positions.some(p => Math.abs(p.x - x) < 26)) continue;
 
-      // Максимально допустимое смещение по глубине в этой точке эллипса
       const maxV = Math.sqrt(Math.max(0, 0.86 * 0.86 - u * u));
       const v = (Math.random() * 2 - 1) * maxV;
       const y = cy + v * ry;
@@ -38,9 +52,8 @@ function generateCandlePositions(count) {
       break;
     }
 
-    // Резервный вариант, если случайно не удалось найти место
     if (!placed) {
-      const slot = (i / (count - 1)) * 1.44 - 0.72;
+      const slot = count > 1 ? (i / (count - 1)) * 1.44 - 0.72 : 0;
       const u = slot + (Math.random() - 0.5) * 0.1;
       const maxV = Math.sqrt(Math.max(0, 0.84 * 0.84 - u * u));
       const v = (Math.random() * 2 - 1) * maxV * 0.85;
@@ -52,7 +65,6 @@ function generateCandlePositions(count) {
     }
   }
 
-  // Сортируем по глубине: дальние рисуются раньше, ближние — поверх
   positions.sort((a, b) => a.y - b.y);
   return positions;
 }
@@ -91,66 +103,66 @@ function createFlame() {
   return flame;
 }
 
-const candlePositions = generateCandlePositions(CANDLE_COUNT);
+if (cakeEl) {
+  const candlePositions = generateCandlePositions(CANDLE_COUNT);
 
-candlePositions.forEach((pos, index) => {
-  const candle = document.createElement('div');
-  candle.className = 'candle';
+  candlePositions.forEach((pos, index) => {
+    const candle = document.createElement('div');
+    candle.className = 'candle';
 
-  // Масштаб в зависимости от глубины (v от -0.86 сзади до +0.86 спереди)
-  const scale = 0.85 + ((pos.v + 0.9) / 1.8) * 0.26;
+    const scale = 0.85 + ((pos.v + 0.9) / 1.8) * 0.26;
 
-  candle.style.left = `${pos.x}px`;
-  candle.style.top = `${pos.y}px`;
-  candle.style.setProperty('--scale', scale.toFixed(3));
-  candle.style.zIndex = 12 + index;
+    candle.style.left = `${pos.x}px`;
+    candle.style.top = `${pos.y}px`;
+    candle.style.setProperty('--scale', scale.toFixed(3));
+    candle.style.zIndex = 12 + index;
 
-  // Зона нажатия, тень, огонь
-  const hit = document.createElement('div');
-  hit.className = 'candle-hit';
+    const hit = document.createElement('div');
+    hit.className = 'candle-hit';
 
-  const shadow = document.createElement('div');
-  shadow.className = 'candle-shadow';
+    const shadow = document.createElement('div');
+    shadow.className = 'candle-shadow';
 
-  const flame = createFlame();
+    const flame = createFlame();
 
-  candle.append(hit, shadow, flame);
+    candle.append(hit, shadow, flame);
 
-  candle.addEventListener('click', () => {
-    if (candle.classList.contains('extinguished')) return;
+    candle.addEventListener('click', () => {
+      if (candle.classList.contains('extinguished')) return;
 
-    // Дымок (2 лёгких клубочка с задержкой)
-    [0, 160].forEach((delay, idx) => {
-      setTimeout(() => {
-        if (!candle.isConnected) return;
-        const smoke = document.createElement('div');
-        smoke.className = 'smoke';
-        smoke.style.animationDuration = `${(2.6 + idx * 0.4).toFixed(2)}s`;
-        candle.appendChild(smoke);
-        setTimeout(() => smoke.remove(), 3200);
-      }, delay);
+      [0, 160].forEach((delay, idx) => {
+        setTimeout(() => {
+          if (!candle.isConnected) return;
+          const smoke = document.createElement('div');
+          smoke.className = 'smoke';
+          smoke.style.animationDuration = `${(2.6 + idx * 0.4).toFixed(2)}s`;
+          candle.appendChild(smoke);
+          setTimeout(() => smoke.remove(), 3200);
+        }, delay);
+      });
+
+      candle.classList.add('extinguished');
+      extinguishedCount++;
+
+      if (extinguishedCount === CANDLE_COUNT) {
+        setTimeout(finishCelebration, 550);
+      }
     });
 
-    candle.classList.add('extinguished');
-    extinguishedCount++;
-
-    if (extinguishedCount === CANDLE_COUNT) {
-      setTimeout(finishCelebration, 550);
-    }
+    cakeEl.appendChild(candle);
   });
-
-  cakeEl.appendChild(candle);
-});
-
-startBtn.addEventListener('click', () => {
-  document.body.classList.add('dark');
-  startScreen.classList.add('hidden');
-  celebrationScreen.classList.remove('hidden');
-});
+} else {
+  console.error('Не найден элемент #cake — свечки не созданы');
+}
 
 function finishCelebration() {
   document.body.classList.remove('dark');
-  finalMessage.classList.remove('hidden');
+  if (finalMessage) finalMessage.classList.remove('hidden');
+
+  if (typeof confetti !== 'function') {
+    console.warn('Библиотека конфетти не загрузилась — салют пропущен');
+    return;
+  }
 
   setTimeout(() => {
     confetti({ particleCount: 160, spread: 100, origin: { y: 0.6 } });
