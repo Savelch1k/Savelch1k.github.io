@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>С днём рождения, Лёля!</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="start-screen" id="startScreen">
+    <button id="startBtn">Начать</button>
+  </div>
+
+  <div class="celebration-screen hidden" id="celebrationScreen">
+    <div class="cake-container">
+      <div class="cake">
+        <div class="candles" id="candles">
+          <!-- Свечки будут добавлены через JavaScript -->
+        </div>
+        <div class="cake-body">
+          <div class="icing"></div>
+        </div>
+      </div>
+    </div>
+    <h1 class="final-message hidden" id="finalMessage">С днём рождения, Лёля! 🎂</h1>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
