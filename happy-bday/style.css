@@ -2,159 +2,313 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
 }
 
 body {
   font-family: 'Segoe UI', Roboto, sans-serif;
-  background-color: #fff8e7; /* светло-жёлто-кремовый */
+  background-color: #fff8e7;
   transition: background-color 1s ease;
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+  user-select: none;
 }
 
 body.dark {
-  background-color: #1a1a1a; /* «свет выключен» */
+  background-color: #141414;
 }
 
 .hidden {
   display: none !important;
 }
 
-/* Стартовый экран */
+/* ===== Стартовый экран ===== */
 .start-screen {
+  position: fixed;
+  inset: 0;
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 100vh;
+  z-index: 10;
 }
 
 #startBtn {
-  padding: 18px 48px;
+  padding: 18px 52px;
   font-size: 1.5rem;
   border: none;
   border-radius: 50px;
-  background-color: #ffb347;
+  background: linear-gradient(135deg, #ffb347, #ff8c00);
   color: #3e2723;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
-  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 6px 22px rgba(255, 140, 0, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 
-#startBtn:hover {
-  transform: scale(1.05);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+#startBtn:active {
+  transform: scale(0.97);
 }
 
-/* Экран празднования */
+/* ===== Экран празднования ===== */
 .celebration-screen {
+  position: fixed;
+  inset: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100vh;
-  position: relative;
 }
 
-/* Торт */
-.cake-container {
-  margin-bottom: 40px;
+.cake-scene {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  perspective: 1200px;
+  perspective-origin: 50% 45%;
 }
 
+/* ===== Торт ===== */
 .cake {
   position: relative;
   width: 220px;
-  height: 160px;
+  height: 145px;
+  transform-style: preserve-3d;
+  animation: cakeEnter 1.9s cubic-bezier(0.22, 0.9, 0.25, 1) forwards;
+  opacity: 0;
 }
 
-.cake-body {
+/* Вылет из глубины экрана */
+@keyframes cakeEnter {
+  0% {
+    transform: translate3d(0, 0, -800px) scale(0.3);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  75% {
+    transform: translate3d(0, 0, 60px) scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Верхняя плоскость (эллипс) */
+.cake-top {
   position: absolute;
-  bottom: 0;
+  top: 0;
+  left: 0;
   width: 100%;
-  height: 100px;
-  background-color: #f4c7a1;
-  border-radius: 12px 12px 8px 8px;
-  box-shadow: 0 8px 0 #d9a77a;
+  height: 65px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 30%, #fff5e6 0%, #fae8cc 55%, #e8cfa3 100%);
+  z-index: 3;
+  box-shadow: inset 0 -6px 14px rgba(150, 100, 50, 0.15);
+}
+
+/* Боковая часть цилиндра */
+.cake-side {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  width: 100%;
+  height: 113px;
+  background: linear-gradient(to right,
+    #a87a52 0%,
+    #c9976c 18%,
+    #e8bc90 42%,
+    #f0c69c 50%,
+    #e8bc90 58%,
+    #c9976c 82%,
+    #a87a52 100%
+  );
+  border-radius: 0 0 50% 50% / 0 0 32px 32px;
+  z-index: 2;
+  box-shadow: inset 0 -8px 14px rgba(80, 40, 10, 0.22);
   overflow: hidden;
 }
 
-.icing {
+/* Сливки-подтёки */
+.icing-drip {
   position: absolute;
-  top: 0;
-  width: 100%;
-  height: 45px;
-  background-color: #fff0e0;
-  border-radius: 12px 12px 0 0;
+  top: 30px;
+  width: 34px;
+  height: 34px;
+  background: radial-gradient(circle at 50% 0%, #fff5e6 55%, transparent 60%);
+  border-radius: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
-/* Свечки */
+/* ===== Свечки ===== */
 .candles {
   position: absolute;
-  bottom: 100px; /* над тортом */
-  width: 100%;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  justify-content: center;
   gap: 28px;
-  z-index: 2;
+  z-index: 10;
+  align-items: flex-end;
 }
 
 .candle {
   position: relative;
   width: 12px;
   height: 55px;
-  background-color: #ff6b6b;
-  border-radius: 3px;
+  background: linear-gradient(to right, #c53030 0%, #ff6b6b 40%, #ff8888 50%, #ff6b6b 60%, #c53030 100%);
+  border-radius: 3px 3px 0 0;
   cursor: pointer;
-  transition: opacity 0.3s;
+  transition: opacity 0.4s ease, filter 0.4s ease;
+}
+
+.candle::before {
+  /* Фитиль */
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2px;
+  height: 6px;
+  background: #2a1a0a;
+  border-radius: 1px;
 }
 
 .candle::after {
+  /* Полосочки на свечке */
   content: '';
   position: absolute;
-  top: -18px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 10px;
-  height: 18px;
-  background: radial-gradient(circle at 50% 60%, #fff7b0, #ffb300 70%, #ff6f00);
-  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-  animation: flicker 0.15s infinite alternate;
-  box-shadow: 0 0 10px #ffb300, 0 0 20px #ff8c00;
-}
-
-/* Погашенная свечка */
-.candle.extinguished::after {
-  display: none;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0,
+    transparent 8px,
+    rgba(255, 255, 255, 0.28) 8px,
+    rgba(255, 255, 255, 0.28) 16px
+  );
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .candle.extinguished {
-  opacity: 0.6;
   cursor: default;
+  opacity: 0.65;
+  filter: saturate(0.5);
 }
 
-@keyframes flicker {
-  from { transform: translateX(-50%) scale(1); opacity: 0.9; }
-  to   { transform: translateX(-50%) scale(0.9); opacity: 1; }
+/* ===== Огонь ===== */
+.flame {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 38px;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.25s ease;
+  filter: drop-shadow(0 0 8px #ffaa33) drop-shadow(0 0 16px #ff6f00);
+  animation: flameFlicker 0.16s infinite alternate ease-in-out;
+  transform-origin: 50% 100%;
 }
 
-/* Финальная надпись */
+.flame-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: flameWiggle 0.42s infinite alternate ease-in-out;
+  transform-origin: 50% 100%;
+}
+
+.candle.extinguished .flame {
+  opacity: 0;
+  transform: translateX(-50%) scale(0.3);
+}
+
+@keyframes flameFlicker {
+  0% {
+    transform: translateX(-50%) scaleY(1) scaleX(1);
+  }
+  100% {
+    transform: translateX(-50%) scaleY(1.08) scaleX(0.94);
+  }
+}
+
+@keyframes flameWiggle {
+  0%   { transform: skewX(-4deg) rotate(-2deg); }
+  50%  { transform: skewX(2deg)  rotate(1deg); }
+  100% { transform: skewX(4deg)  rotate(-1deg); }
+}
+
+/* ===== Дымок ===== */
+.smoke {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(circle, rgba(220,220,220,0.85) 0%, rgba(160,160,160,0.4) 40%, transparent 72%);
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translateX(-50%);
+  filter: blur(3px);
+  animation: smokeRise 3s ease-out forwards;
+}
+
+@keyframes smokeRise {
+  0% {
+    opacity: 0.9;
+    transform: translateX(-50%) translateY(0) scale(0.4);
+  }
+  35% {
+    opacity: 0.65;
+    transform: translateX(-75%) translateY(-26px) scale(1.1);
+  }
+  70% {
+    opacity: 0.35;
+    transform: translateX(-30%) translateY(-56px) scale(1.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-55%) translateY(-92px) scale(2.6);
+  }
+}
+
+/* ===== Финальная надпись ===== */
 .final-message {
-  font-size: 3rem;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(1.5rem, 8vw, 2.8rem);
+  font-weight: 800;
   color: #3e2723;
   text-align: center;
-  text-shadow: 2px 2px 0 #ffb347;
-  animation: popIn 0.8s ease;
-}
-
-body.dark .final-message {
-  color: #fff8e7;
-  text-shadow: 2px 2px 0 #ff8c00;
+  z-index: 100;
+  pointer-events: none;
+  padding: 26px 34px;
+  border-radius: 30px;
+  background: radial-gradient(ellipse at center,
+    rgba(255, 248, 231, 0.92) 0%,
+    rgba(255, 248, 231, 0.7) 35%,
+    rgba(255, 248, 231, 0) 70%);
+  text-shadow: 2px 2px 0 #ffb347, 0 0 20px rgba(255, 179, 71, 0.5);
+  white-space: nowrap;
+  line-height: 1.1;
+  animation: popIn 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @keyframes popIn {
-  0%   { transform: scale(0.5); opacity: 0; }
-  80%  { transform: scale(1.1); }
-  100% { transform: scale(1); opacity: 1; }
+  0%   { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  60%  { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
 }
