@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>С днём рождения, Лёля!</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>С днём рождения!</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,17 +12,20 @@
   </div>
 
   <div class="celebration-screen hidden" id="celebrationScreen">
-    <div class="cake-container">
-      <div class="cake">
-        <div class="candles" id="candles">
-          <!-- Свечки будут добавлены через JavaScript -->
+    <div class="cake-scene">
+      <div class="cake" id="cake">
+        <div class="cake-top"></div>
+        <div class="cake-side">
+          <div class="icing-drip" style="left:10%"></div>
+          <div class="icing-drip" style="left:30%"></div>
+          <div class="icing-drip" style="left:50%"></div>
+          <div class="icing-drip" style="left:70%"></div>
+          <div class="icing-drip" style="left:90%"></div>
         </div>
-        <div class="cake-body">
-          <div class="icing"></div>
-        </div>
+        <div class="candles" id="candles"></div>
       </div>
     </div>
-    <h1 class="final-message hidden" id="finalMessage">С днём рождения, Лёля! 🎂</h1>
+    <h1 class="final-message hidden" id="finalMessage">С днём рождения!</h1>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
