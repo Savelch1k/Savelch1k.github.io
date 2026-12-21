@@ -1,0 +1,42 @@
+{
+  "test": {
+    "username": "test",
+    "salt": "3f9407def68edad57727a89d54baedba",
+    "hash": "e05b39f22487e0f3b6cbcceb7bd3bcd1cbf13084ab4f01fdc75f5f7b9e8e789d165ce8d7ccb15cd7424d024f65f1bde684fa403ccc6237076f2a1967a634f496",
+    "progress": {
+      "snake": {
+        "best": 17,
+        "games": 7,
+        "totalFood": 57,
+        "lastScore": 17,
+        "maxLength": 20,
+        "updatedAt": 1797263015586
+      },
+      "chess": {
+        "best": 1,
+        "games": 1,
+        "totalFood": 0,
+        "lastScore": 1,
+        "maxLength": 0,
+        "updatedAt": 1797260277841
+      },
+      "survivors": {
+        "best": 300,
+        "games": 9,
+        "totalFood": 3646,
+        "lastScore": 300,
+        "maxLength": 33,
+        "updatedAt": 1797522581352
+      },
+      "flappy": {
+        "best": 59,
+        "games": 3,
+        "totalFood": 64,
+        "lastScore": 59,
+        "maxLength": 59,
+        "updatedAt": 1797523192702
+      }
+    },
+    "createdAt": 1796915928264
+  }
+}

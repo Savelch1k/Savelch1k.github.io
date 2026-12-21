@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Картриджи — игровая консоль</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%239bbc0f'/></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="boot" class="screen boot">
+  <div class="boot-logo">CART<span>RIDGE</span></div>
+  <div class="boot-bar"><div class="boot-bar-fill"></div></div>
+</div>
+
+<section id="auth-view" class="screen hidden">
+  <div class="auth-card">
+    <div class="brand">CART<span>RIDGE</span></div>
+    <p class="auth-sub">Войди, чтобы сохранять прогресс</p>
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-tab="login">Вход</button>
+      <button class="auth-tab" data-tab="register">Создать аккаунт</button>
+    </div>
+    <form id="auth-form" autocomplete="on">
+      <label>
+        <span>Логин</span>
+        <input name="username" type="text" required minlength="3" maxlength="32"
+               autocomplete="username" placeholder="3–32 символа">
+      </label>
+      <label>
+        <span>Пароль</span>
+        <input name="password" type="password" required minlength="4" maxlength="128"
+               autocomplete="current-password" placeholder="4–128 символов">
+      </label>
+      <div id="auth-error" class="auth-error" role="alert"></div>
+      <button type="submit" class="primary-btn" id="auth-submit">Войти</button>
+    </form>
+  </div>
+</section>
+
+<section id="menu-view" class="screen hidden">
+  <header class="topbar">
+    <div class="brand small">CART<span>RIDGE</span></div>
+    <div class="user-chip">
+      <span id="menu-username">—</span>
+      <button id="logout-btn" class="ghost-btn" type="button">Выйти</button>
+    </div>
+  </header>
+  <div class="carousel-stage" id="carousel-stage">
+    <div class="stage-light"></div>
+    <div class="stage-floor"></div>
+    <div class="carousel" id="carousel" aria-label="Выбор игры"></div>
+    <div class="stage-vignette"></div>
+  </div>
+  <div class="menu-info" id="menu-info">
+    <h2 id="info-title">—</h2>
+    <p id="info-desc"></p>
+    <div class="info-meta" id="info-meta"></div>
+  </div>
+  <div class="menu-controls">
+    <button class="nav-btn" id="prev-btn" aria-label="Предыдущая">‹</button>
+    <button class="play-btn" id="play-btn" type="button">Играть</button>
+    <button class="nav-btn" id="next-btn" aria-label="Следующая">›</button>
+  </div>
+</section>
+
+<section id="game-view" class="screen hidden">
+  <header class="game-topbar">
+    <button id="back-btn" class="ghost-btn" type="button">← Меню</button>
+    <div class="game-title" id="game-title">Змейка</div>
+    <div class="user-chip"><span id="game-username">—</span></div>
+  </header>
+  <main class="game-main">
+    <div class="lcd-frame">
+      <div class="lcd-top">
+        <div class="score-box"><span class="label">Счёт</span><span id="score-value" class="value">0</span></div>
+        <div class="score-box"><span class="label">Рекорд</span><span id="best-value" class="value">0</span></div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="game-canvas" width="400" height="400"></canvas>
+        <div class="scanlines"></div>
+        <div class="lcd-overlay hidden" id="overlay">
+          <div class="overlay-title" id="overlay-title">Готов?</div>
+          <div class="overlay-text" id="overlay-text">Нажми Enter или кнопку ниже</div>
+          <button id="overlay-btn" class="lcd-btn" type="button">Старт</button>
+        </div>
+      </div>
+      <div class="lcd-bottom"><span>NOKIA</span><span>▶ 20×20</span></div>
+    </div>
+    <aside class="game-side">
+      <div class="stats">
+        <div>Игр <strong id="stat-games">0</strong></div>
+        <div>Еды <strong id="stat-food">0</strong></div>
+        <div>Длина <strong id="stat-length">0</strong></div>
+      </div>
+      <div class="dpad" id="dpad">
+        <button class="dpad-up" data-dir="up">▲</button>
+        <div class="dpad-row">
+          <button data-dir="left">◀</button>
+          <button data-dir="down">▼</button>
+          <button data-dir="right">▶</button>
+        </div>
+      </div>
+      <button class="lcd-btn wide" id="pause-btn" type="button">Пауза (P)</button>
+    </aside>
+  </main>
+</section>
+
+<section id="chess-view" class="screen hidden">
+  <header class="game-topbar">
+    <button id="chess-back-btn" class="ghost-btn" type="button">← Меню</button>
+    <div class="game-title">Шахматы</div>
+    <div class="user-chip"><span id="chess-username">—</span></div>
+  </header>
+  <main class="chess-main">
+        <aside class="chess-side-left">
+      <div class="chess-status" id="chess-status">Белые начинают</div>
+      <div class="chess-mode-switch">
+        <button data-mode="pvp" class="active">Игрок vs Игрок</button>
+        <button data-mode="pvb">Игрок vs Бот</button>
+      </div>
+      <div id="bot-config" class="hidden">
+        <label>Уровень бота (ELO): <span id="elo-value">1200</span></label>
+        <input type="range" id="elo-slider" min="400" max="2500" step="100" value="1200">
+      </div>
+      <div class="chess-controls">
+        <button id="chess-new">Новая партия</button>
+        <button id="chess-undo">← Отменить</button>
+      </div>
+      <div class="chess-history-wrap">
+        <h3>История</h3>
+        <ol id="chess-history"></ol>
+      </div>
+    </aside>
+    <div class="chess-board-wrap">
+      <div class="chess-board" id="chess-board"></div>
+    </div>
+  </main>
+
+  <div id="chess-promotion" class="chess-modal hidden">
+    <div class="chess-modal-card">
+      <h3>Превращение пешки</h3>
+      <div id="chess-promotion-buttons" class="promotion-buttons"></div>
+    </div>
+  </div>
+
+  <div id="chess-end" class="chess-modal hidden">
+    <div class="chess-modal-card">
+      <h3 id="chess-end-title">Мат!</h3>
+      <p id="chess-end-text"></p>
+      <button id="chess-end-new" class="lcd-btn">Новая партия</button>
+    </div>
+  </div>
+</section>
+
+<section id="survivors-view" class="screen hidden">
+  <header class="game-topbar">
+    <button id="surv-back-btn" class="ghost-btn" type="button">← Меню</button>
+    <div class="game-title">Выжившие</div>
+    <div class="user-chip"><span id="surv-username">—</span></div>
+  </header>
+
+  <main class="surv-main">
+    <div id="surv-char-select" class="surv-char-select">
+      <h3>Выберите персонажа</h3>
+      <div id="surv-char-list" class="surv-char-list"></div>
+      <button id="surv-char-start" class="lcd-btn">Начать игру</button>
+    </div>
+
+    <div id="surv-game" class="surv-game hidden">
+      <div class="surv-hud-top">
+        <div class="surv-hud-item"><span id="surv-level">Lv 1</span></div>
+        <div class="surv-hud-item">Время: <span id="surv-time">0:00</span></div>
+        <div class="surv-hud-item">Убито: <span id="surv-kills">0</span></div>
+        <div class="surv-hud-item" id="surv-regen" style="display:none; color:#7fff7f;"></div>
+      </div>
+      <div class="surv-bars">
+        <div class="surv-xpbar-wrap"><div class="surv-xpbar" id="surv-xpbar"></div></div>
+        <div class="surv-hpbar-wrap">
+          <div class="surv-hpbar" id="surv-hpbar"></div>
+          <span class="surv-hpbar-text" id="surv-hp">100 / 100</span>
+        </div>
+      </div>
+      <div class="surv-inventory" id="surv-inventory"></div>
+      <div class="surv-canvas-wrap"><canvas id="surv-canvas"></canvas></div>
+    </div>
+  </main>
+
+  <div id="surv-levelup" class="surv-modal hidden">
+    <div class="surv-modal-card">
+      <h3>Новый уровень!</h3>
+      <p>Выберите одну из карточек:</p>
+      <div id="surv-choice-box" class="surv-choice-box"></div>
+    </div>
+  </div>
+
+  <div id="surv-end" class="surv-modal hidden">
+    <div class="surv-modal-card">
+      <h3 id="surv-end-title">Игра окончена</h3>
+      <p id="surv-end-text"></p>
+      <button id="surv-end-restart" class="lcd-btn">Ещё раз</button>
+    </div>
+  </div>
+</section>
+
+
+<section id="flappy-view" class="screen hidden">
+  <header class="game-topbar">
+    <button id="flappy-back-btn" class="ghost-btn" type="button">← Меню</button>
+    <div class="game-title">Flappy</div>
+    <div class="user-chip"><span id="flappy-username">—</span></div>
+  </header>
+  <main class="flappy-main">
+    <div class="flappy-hud">
+      <div class="flappy-hud-item">Счёт: <span id="flappy-score">0</span></div>
+      <div class="flappy-hud-item">Рекорд: <span id="flappy-best">0</span></div>
+    </div>
+    <div class="flappy-canvas-wrap">
+      <canvas id="flappy-canvas"></canvas>
+      <div id="flappy-overlay" class="flappy-overlay hidden">
+        <div class="flappy-ov-title" id="flappy-ov-title">Готов?</div>
+        <div class="flappy-ov-text" id="flappy-ov-text">Пробел или клик — взмах</div>
+        <button id="flappy-ov-btn" class="lcd-btn" type="button">Старт</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<script src="registry.js"></script>
+<script src="snake.js"></script>
+<script src="chess.js"></script>
+<script src="menu.js"></script>
+<script src="chess-ui.js"></script>
+<script src="app.js"></script>
+<script src="survivors-logic.js"></script>
+<script src="survivors-ui.js"></script>
+<script src="flappy.js"></script>
+</body>
+</html>
