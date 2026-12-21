@@ -1,0 +1,160 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', Roboto, sans-serif;
+  background-color: #fff8e7; /* светло-жёлто-кремовый */
+  transition: background-color 1s ease;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+body.dark {
+  background-color: #1a1a1a; /* «свет выключен» */
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Стартовый экран */
+.start-screen {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+#startBtn {
+  padding: 18px 48px;
+  font-size: 1.5rem;
+  border: none;
+  border-radius: 50px;
+  background-color: #ffb347;
+  color: #3e2723;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+#startBtn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+/* Экран празднования */
+.celebration-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  position: relative;
+}
+
+/* Торт */
+.cake-container {
+  margin-bottom: 40px;
+}
+
+.cake {
+  position: relative;
+  width: 220px;
+  height: 160px;
+}
+
+.cake-body {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 100px;
+  background-color: #f4c7a1;
+  border-radius: 12px 12px 8px 8px;
+  box-shadow: 0 8px 0 #d9a77a;
+  overflow: hidden;
+}
+
+.icing {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 45px;
+  background-color: #fff0e0;
+  border-radius: 12px 12px 0 0;
+}
+
+/* Свечки */
+.candles {
+  position: absolute;
+  bottom: 100px; /* над тортом */
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  z-index: 2;
+}
+
+.candle {
+  position: relative;
+  width: 12px;
+  height: 55px;
+  background-color: #ff6b6b;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: opacity 0.3s;
+}
+
+.candle::after {
+  content: '';
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 18px;
+  background: radial-gradient(circle at 50% 60%, #fff7b0, #ffb300 70%, #ff6f00);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  animation: flicker 0.15s infinite alternate;
+  box-shadow: 0 0 10px #ffb300, 0 0 20px #ff8c00;
+}
+
+/* Погашенная свечка */
+.candle.extinguished::after {
+  display: none;
+}
+
+.candle.extinguished {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@keyframes flicker {
+  from { transform: translateX(-50%) scale(1); opacity: 0.9; }
+  to   { transform: translateX(-50%) scale(0.9); opacity: 1; }
+}
+
+/* Финальная надпись */
+.final-message {
+  font-size: 3rem;
+  color: #3e2723;
+  text-align: center;
+  text-shadow: 2px 2px 0 #ffb347;
+  animation: popIn 0.8s ease;
+}
+
+body.dark .final-message {
+  color: #fff8e7;
+  text-shadow: 2px 2px 0 #ff8c00;
+}
+
+@keyframes popIn {
+  0%   { transform: scale(0.5); opacity: 0; }
+  80%  { transform: scale(1.1); }
+  100% { transform: scale(1); opacity: 1; }
+}
