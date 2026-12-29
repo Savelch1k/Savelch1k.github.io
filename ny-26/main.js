@@ -88,17 +88,6 @@ const BALL_CLEAR = BALL_RADIUS + 0.45;
 const CORRIDOR_CLEAR = 0.95;
 
 // Спиральное расположение: 8 шаров с равным шагом по углу и высоте
-const ballPlacements = [
-  { y: 4.5,  angle: 0.55 },
-  { y: 5.7,  angle: 1.35 },
-  { y: 6.9,  angle: 2.15 },
-  { y: 8.1,  angle: 2.95 },
-  { y: 9.3,  angle: 3.75 },
-  { y: 10.5, angle: 4.55 },
-  { y: 11.7, angle: 5.35 },
-  { y: 12.9, angle: 6.15 },
-];
-
 // Безопасный радиус шара: учитывает сферу вокруг шара и все активные ярусы
 function safeBallRadius(y) {
   let maxR = 0;
@@ -113,28 +102,100 @@ function safeBallRadius(y) {
   return maxR + 0.22;
 }
 
-const ballInfos = ballPlacements.map((bp, i) => {
-  const r = safeBallRadius(bp.y);
-  const outward = new THREE.Vector3(Math.cos(bp.angle), 0, Math.sin(bp.angle)).normalize();
-  const position = new THREE.Vector3(outward.x * r, bp.y, outward.z * r);
-  const showcasePos = position.clone().addScaledVector(outward, LIFT);
-  const anchor = position.clone().add(
-    new THREE.Vector3(0, BALL_RADIUS + 0.17 + HANG_GAP, 0)
-  );
-  const corridorEnd = position.clone().addScaledVector(outward, CORRIDOR_LENGTH);
+// Случайное размещение шаров: rejection sampling с контролем минимальных расстояний
+function generateBallInfos(count) {
+  const MIN_Y = 4.2;
+  const MAX_Y = 12.0;
+  const MIN_DIST = 2.0;        // минимальное 3D-расстояние между центрами шаров
+  const MAX_ATTEMPTS = 200;
+  const MIN_FRONT = 3;         // минимум шаров, смотрящих на стартовую камеру
+  const MAX_REGENS = 12;
 
-  return {
-    y: bp.y,
-    angle: bp.angle,
-    greeting: greetings[i % greetings.length],
-    outward,
-    position,
-    showcasePos,
-    anchor,
-    corridorEnd,
-    r,
-  };
-});
+  // Направление от центра ёлки на стартовую камеру (9, 9, 15)
+  const camDir = new THREE.Vector3(9, 0, 15).normalize();
+
+  function tryGenerate() {
+    const placed = [];
+
+    for (let i = 0; i < count; i++) {
+      let chosen = null;
+
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        const y = MIN_Y + Math.random() * (MAX_Y - MIN_Y);
+        const angle = Math.random() * Math.PI * 2;
+        const r = safeBallRadius(y);
+        const candidate = new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
+
+        let ok = true;
+        for (const p of placed) {
+          if (candidate.distanceTo(p.position) < MIN_DIST) {
+            ok = false;
+            break;
+          }
+        }
+
+        if (ok) {
+          chosen = { y, angle, position: candidate };
+          break;
+        }
+      }
+
+      // Если 200 попыток не хватило — ставим как получится, чтобы не зависнуть
+      if (!chosen) {
+        const y = MIN_Y + Math.random() * (MAX_Y - MIN_Y);
+        const angle = Math.random() * Math.PI * 2;
+        const r = safeBallRadius(y);
+        chosen = {
+          y,
+          angle,
+          position: new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r),
+        };
+      }
+
+      placed.push(chosen);
+    }
+
+    return placed;
+  }
+
+  // Пробуем раскладку, пока хотя бы MIN_FRONT шаров не будут смотреть на стартовую камеру
+  let chosen = null;
+  for (let regen = 0; regen < MAX_REGENS; regen++) {
+    chosen = tryGenerate();
+
+    let frontCount = 0;
+    for (const p of chosen) {
+      const out = new THREE.Vector3(p.position.x, 0, p.position.z).normalize();
+      if (out.dot(camDir) > 0.15) frontCount++;
+    }
+
+    if (frontCount >= MIN_FRONT) break;
+  }
+
+  return chosen.map((p, i) => {
+    const position = p.position;
+    const outward = new THREE.Vector3(position.x, 0, position.z).normalize();
+    const showcasePos = position.clone().addScaledVector(outward, LIFT);
+    const anchor = position.clone().add(
+      new THREE.Vector3(0, BALL_RADIUS + 0.17 + HANG_GAP, 0)
+    );
+    const corridorEnd = position.clone().addScaledVector(outward, CORRIDOR_LENGTH);
+
+    return {
+      y: p.y,
+      angle: p.angle,
+      greeting: greetings[i % greetings.length],
+      outward,
+      position,
+      showcasePos,
+      anchor,
+      corridorEnd,
+      r: safeBallRadius(p.y),
+    };
+  });
+}
+
+const ballInfos = generateBallInfos(greetings.length);
 
 // ===================== DISTANCE HELPERS =====================
 function distPointSegment(point, a, b) {
