@@ -1,6 +1,21 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+// ===================== SEEDED RNG =====================
+// Один seed на всю сцену: силуэт дерева и раскладка шаров стабильны между загрузками.
+// Нужна новая раскладка при каждой загрузке — замените rng() на Math.random().
+const SEED = 20250101;
+function mulberry32(seed) {
+  return function () {
+    seed |= 0;
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(SEED);
+
 // ===================== SCENE =====================
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03040a);
@@ -16,7 +31,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.98;
 document.body.appendChild(renderer.domElement);
 
-// ===================== LIGHTS (приглушённые, объёмные) =====================
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+// ===================== LIGHTS =====================
 scene.add(new THREE.AmbientLight(0x8b9cc2, 0.34));
 scene.add(new THREE.HemisphereLight(0xc3d8ff, 0x1a3420, 0.58));
 
@@ -54,7 +71,6 @@ const TREE_TIERS = [
   { y: 14.5, radius: 0.7, height: 3.0 },
 ];
 
-// Максимальный радиус среди ВСЕХ активных ярусов на высоте y
 function outerRadiusAtY(y) {
   let maxR = 0;
   for (const t of TREE_TIERS) {
@@ -67,136 +83,6 @@ function outerRadiusAtY(y) {
   return maxR;
 }
 
-// ===================== GREETINGS & BALL PLACEMENTS =====================
-const greetings = [
-  { color: 0xcc2233, text: 'Мамочка, с Новым годом! Пусть каждый день будет наполнен теплом и радостью.' },
-  { color: 0x2244cc, text: 'Папа, с праздником! Спасибо за поддержку и мудрость весь этот год.' },
-  { color: 0x228844, text: 'Бабушка, с Новым годом! Твоя забота — наше главное богатство.' },
-  { color: 0xddaa22, text: 'Дедушка, с праздником! Здоровья тебе и долгих лет.' },
-  { color: 0xaa22cc, text: 'Сестрёнка, с Новым годом! Пусть сбудутся самые смелые мечты.' },
-  { color: 0xcc6622, text: 'Брат, с праздником! Успехов во всём и побольше ярких моментов.' },
-  { color: 0x22aacc, text: 'Тётя, с Новым годом! Счастья, любви и вдохновения.' },
-  { color: 0xcc2288, text: 'Дядя, с праздником! Пусть год принесёт удачу и новые победы.' },
-];
-
-const BALL_RADIUS = 0.62;
-const FLY_DISTANCE = 2.45;
-const LIFT = 2.0;
-const HANG_GAP = 0.42;
-const CORRIDOR_LENGTH = LIFT + FLY_DISTANCE + 1.6;
-const BALL_CLEAR = BALL_RADIUS + 0.45;
-const CORRIDOR_CLEAR = 0.95;
-
-// Спиральное расположение: 8 шаров с равным шагом по углу и высоте
-// Безопасный радиус шара: учитывает сферу вокруг шара и все активные ярусы
-function safeBallRadius(y) {
-  let maxR = 0;
-  const steps = 24;
-  for (let i = 0; i <= steps; i++) {
-    const dy = -BALL_RADIUS + (2 * BALL_RADIUS * i) / steps;
-    const yy = y + dy;
-    const hRadius = Math.sqrt(Math.max(0, BALL_RADIUS * BALL_RADIUS - dy * dy));
-    const coneR = outerRadiusAtY(yy);
-    maxR = Math.max(maxR, coneR + hRadius);
-  }
-  return maxR + 0.22;
-}
-
-// Случайное размещение шаров: rejection sampling с контролем минимальных расстояний
-function generateBallInfos(count) {
-  const MIN_Y = 4.2;
-  const MAX_Y = 12.0;
-  const MIN_DIST = 2.0;        // минимальное 3D-расстояние между центрами шаров
-  const MAX_ATTEMPTS = 200;
-  const MIN_FRONT = 3;         // минимум шаров, смотрящих на стартовую камеру
-  const MAX_REGENS = 12;
-
-  // Направление от центра ёлки на стартовую камеру (9, 9, 15)
-  const camDir = new THREE.Vector3(9, 0, 15).normalize();
-
-  function tryGenerate() {
-    const placed = [];
-
-    for (let i = 0; i < count; i++) {
-      let chosen = null;
-
-      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        const y = MIN_Y + Math.random() * (MAX_Y - MIN_Y);
-        const angle = Math.random() * Math.PI * 2;
-        const r = safeBallRadius(y);
-        const candidate = new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
-
-        let ok = true;
-        for (const p of placed) {
-          if (candidate.distanceTo(p.position) < MIN_DIST) {
-            ok = false;
-            break;
-          }
-        }
-
-        if (ok) {
-          chosen = { y, angle, position: candidate };
-          break;
-        }
-      }
-
-      // Если 200 попыток не хватило — ставим как получится, чтобы не зависнуть
-      if (!chosen) {
-        const y = MIN_Y + Math.random() * (MAX_Y - MIN_Y);
-        const angle = Math.random() * Math.PI * 2;
-        const r = safeBallRadius(y);
-        chosen = {
-          y,
-          angle,
-          position: new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r),
-        };
-      }
-
-      placed.push(chosen);
-    }
-
-    return placed;
-  }
-
-  // Пробуем раскладку, пока хотя бы MIN_FRONT шаров не будут смотреть на стартовую камеру
-  let chosen = null;
-  for (let regen = 0; regen < MAX_REGENS; regen++) {
-    chosen = tryGenerate();
-
-    let frontCount = 0;
-    for (const p of chosen) {
-      const out = new THREE.Vector3(p.position.x, 0, p.position.z).normalize();
-      if (out.dot(camDir) > 0.15) frontCount++;
-    }
-
-    if (frontCount >= MIN_FRONT) break;
-  }
-
-  return chosen.map((p, i) => {
-    const position = p.position;
-    const outward = new THREE.Vector3(position.x, 0, position.z).normalize();
-    const showcasePos = position.clone().addScaledVector(outward, LIFT);
-    const anchor = position.clone().add(
-      new THREE.Vector3(0, BALL_RADIUS + 0.17 + HANG_GAP, 0)
-    );
-    const corridorEnd = position.clone().addScaledVector(outward, CORRIDOR_LENGTH);
-
-    return {
-      y: p.y,
-      angle: p.angle,
-      greeting: greetings[i % greetings.length],
-      outward,
-      position,
-      showcasePos,
-      anchor,
-      corridorEnd,
-      r: safeBallRadius(p.y),
-    };
-  });
-}
-
-const ballInfos = generateBallInfos(greetings.length);
-
 // ===================== DISTANCE HELPERS =====================
 function distPointSegment(point, a, b) {
   const ab = new THREE.Vector3().subVectors(b, a);
@@ -206,7 +92,6 @@ function distPointSegment(point, a, b) {
   return point.distanceTo(proj);
 }
 
-// Точное расстояние между двумя отрезками в 3D
 function segSegDist(p1, q1, p2, q2) {
   const d1 = new THREE.Vector3().subVectors(q1, p1);
   const d2 = new THREE.Vector3().subVectors(q2, p2);
@@ -245,6 +130,156 @@ function segSegDist(p1, q1, p2, q2) {
   return c1.distanceTo(c2);
 }
 
+// ===================== GREETINGS & CONSTANTS =====================
+const greetings = [
+  { color: 0xcc2233, text: 'Мамочка, с Новым годом! Пусть каждый день будет наполнен теплом и радостью.' },
+  { color: 0x2244cc, text: 'Папа, с праздником! Спасибо за поддержку и мудрость весь этот год.' },
+  { color: 0x228844, text: 'Бабушка, с Новым годом! Твоя забота — наше главное богатство.' },
+  { color: 0xddaa22, text: 'Дедушка, с праздником! Здоровья тебе и долгих лет.' },
+  { color: 0xaa22cc, text: 'Сестрёнка, с Новым годом! Пусть сбудутся самые смелые мечты.' },
+  { color: 0xcc6622, text: 'Брат, с праздником! Успехов во всём и побольше ярких моментов.' },
+  { color: 0x22aacc, text: 'Тётя, с Новым годом! Счастья, любви и вдохновения.' },
+  { color: 0xcc2288, text: 'Дядя, с праздником! Пусть год принесёт удачу и новые победы.' },
+];
+
+const BALL_RADIUS = 0.62;
+const FLY_DISTANCE = 2.45;
+const LIFT = 2.0;
+const HANG_GAP = 0.42;
+const CORRIDOR_LENGTH = LIFT + FLY_DISTANCE + 1.6;
+const BALL_CLEAR = BALL_RADIUS + 0.45;
+const CORRIDOR_CLEAR = 0.95;
+const CORRIDOR_BALL_CLEAR = 1.55;
+
+function safeBallRadius(y) {
+  let maxR = 0;
+  const steps = 24;
+  for (let i = 0; i <= steps; i++) {
+    const dy = -BALL_RADIUS + (2 * BALL_RADIUS * i) / steps;
+    const yy = y + dy;
+    const hRadius = Math.sqrt(Math.max(0, BALL_RADIUS * BALL_RADIUS - dy * dy));
+    const coneR = outerRadiusAtY(yy);
+    maxR = Math.max(maxR, coneR + hRadius);
+  }
+  return maxR + 0.22;
+}
+
+// ===================== RANDOM BALL PLACEMENT =====================
+function generateBallInfos(count) {
+  const MIN_Y = 4.2;
+  const MAX_Y = 12.0;
+  const MIN_DIST = 2.0;
+  const MAX_ATTEMPTS = 250;
+  const MIN_FRONT = 3;
+  const MAX_REGENS = 12;
+
+  const camDir = new THREE.Vector3(9, 0, 15).normalize();
+  const tmpOut = new THREE.Vector3();
+  const tmpEnd = new THREE.Vector3();
+
+  function corridorClear(candidate, candEnd, placed) {
+    for (const p of placed) {
+      if (distPointSegment(p.position, candidate, candEnd) < CORRIDOR_BALL_CLEAR) return false;
+      tmpOut.set(p.position.x, 0, p.position.z).normalize();
+      tmpEnd.copy(p.position).addScaledVector(tmpOut, CORRIDOR_LENGTH);
+      if (distPointSegment(candidate, p.position, tmpEnd) < CORRIDOR_BALL_CLEAR) return false;
+    }
+    return true;
+  }
+
+  function tryGenerate() {
+    const placed = [];
+
+    for (let i = 0; i < count; i++) {
+      let chosen = null;
+
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        const y = MIN_Y + rng() * (MAX_Y - MIN_Y);
+        const angle = rng() * Math.PI * 2;
+        const r = safeBallRadius(y);
+        const candidate = new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
+
+        let ok = true;
+        for (const p of placed) {
+          if (candidate.distanceTo(p.position) < MIN_DIST) { ok = false; break; }
+        }
+        if (ok) {
+          tmpOut.set(candidate.x, 0, candidate.z).normalize();
+          tmpEnd.copy(candidate).addScaledVector(tmpOut, CORRIDOR_LENGTH);
+          if (!corridorClear(candidate, tmpEnd, placed)) ok = false;
+        }
+
+        if (ok) {
+          chosen = { y, angle, position: candidate };
+          break;
+        }
+      }
+
+      if (!chosen) {
+        let best = null;
+        let bestScore = -Infinity;
+        for (let a = 0; a < 40; a++) {
+          const y = MIN_Y + rng() * (MAX_Y - MIN_Y);
+          const angle = rng() * Math.PI * 2;
+          const r = safeBallRadius(y);
+          const pos = new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
+          let minD = Infinity;
+          for (const p of placed) minD = Math.min(minD, pos.distanceTo(p.position));
+          if (minD > bestScore) {
+            bestScore = minD;
+            best = { y, angle, position: pos };
+          }
+        }
+        chosen = best;
+      }
+
+      placed.push(chosen);
+    }
+
+    return placed;
+  }
+
+  let chosen = null;
+  let bestFront = -1;
+
+  for (let regen = 0; regen < MAX_REGENS; regen++) {
+    const attempt = tryGenerate();
+    let frontCount = 0;
+    for (const p of attempt) {
+      const out = new THREE.Vector3(p.position.x, 0, p.position.z).normalize();
+      if (out.dot(camDir) > 0.15) frontCount++;
+    }
+    if (frontCount > bestFront) {
+      bestFront = frontCount;
+      chosen = attempt;
+    }
+    if (frontCount >= MIN_FRONT) break;
+  }
+
+  return chosen.map((p, i) => {
+    const position = p.position;
+    const outward = new THREE.Vector3(position.x, 0, position.z).normalize();
+    const showcasePos = position.clone().addScaledVector(outward, LIFT);
+    const anchor = position.clone().add(
+      new THREE.Vector3(0, BALL_RADIUS + 0.17 + HANG_GAP, 0)
+    );
+    const corridorEnd = position.clone().addScaledVector(outward, CORRIDOR_LENGTH);
+
+    return {
+      y: p.y,
+      angle: p.angle,
+      greeting: greetings[i % greetings.length],
+      outward,
+      position,
+      showcasePos,
+      anchor,
+      corridorEnd,
+    };
+  });
+}
+
+const ballInfos = generateBallInfos(greetings.length);
+
 // ===================== TREE WITH BRANCHES =====================
 function createTree(ballInfos) {
   const group = new THREE.Group();
@@ -266,7 +301,6 @@ function createTree(ballInfos) {
     flatShading: true,
   });
 
-  // Тело из конусов-ярусов
   TREE_TIERS.forEach(t => {
     const geo = new THREE.ConeGeometry(t.radius, t.height, 28, 3);
     const mesh = new THREE.Mesh(geo, bodyMat);
@@ -274,7 +308,6 @@ function createTree(ballInfos) {
     group.add(mesh);
   });
 
-  // Ствол
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(0.55, 0.8, 2.4, 10),
     new THREE.MeshStandardMaterial({ color: 0x4a301c, roughness: 0.9 })
@@ -304,20 +337,19 @@ function createTree(ballInfos) {
       const count = Math.max(10, Math.floor(tier.radius * 6.5));
 
       for (let i = 0; i < count; i++) {
-        const angle = (i / count) * Math.PI * 2 + row * 0.45 + Math.random() * 0.3;
+        const angle = (i / count) * Math.PI * 2 + row * 0.45 + rng() * 0.3;
         dir.set(Math.cos(angle), 0, Math.sin(angle));
 
-        const tiltUp = 0.28 + Math.random() * 0.32;
+        const tiltUp = 0.28 + rng() * 0.32;
         branchDir.copy(dir).multiplyScalar(Math.cos(tiltUp))
           .addScaledVector(up, Math.sin(tiltUp)).normalize();
 
-        const length = (1.5 + Math.random() * 1.0) * (0.45 + tier.radius * 0.13);
+        const length = (1.5 + rng() * 1.0) * (0.45 + tier.radius * 0.13);
         const baseRadius = length * 0.19;
 
         p.set(dir.x * r * 0.88, yWorld, dir.z * r * 0.88);
         tip.copy(p).addScaledVector(branchDir, length);
 
-        // Не допускаем ветки в сферу вокруг шара и в коридор обзора/подлёта
         let blocked = false;
         for (const bi of ballInfos) {
           if (distPointSegment(bi.position, p, tip) < BALL_CLEAR) {
@@ -344,7 +376,7 @@ function createTree(ballInfos) {
   instanced.instanceMatrix.needsUpdate = true;
   group.add(instanced);
 
-  // Опорные сучки-подвесы для каждого шара
+  // Опорные сучки-подвесы
   ballInfos.forEach(bi => {
     const coneY = bi.y + 0.95;
     const coneR = outerRadiusAtY(coneY) + 0.05;
@@ -496,11 +528,9 @@ function createOrnamentBall(colorHex, text) {
 
   const hex = '#' + colorHex.toString(16).padStart(6, '0');
 
-  // Фон
   ctx.fillStyle = hex;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Объёмный градиент
   const cx = canvas.width / 2;
   const cy = canvas.height / 2;
   const grad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 640);
@@ -510,7 +540,6 @@ function createOrnamentBall(colorHex, text) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Текст в пределах ±45° от центра передней стороны
   const maxWidth = canvas.width * 0.25;
   const maxHeight = canvas.height * 0.52;
 
@@ -557,7 +586,6 @@ function createOrnamentBall(colorHex, text) {
 
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 64, 32), mat);
 
-  // Колпачок и колечко
   const capMat = new THREE.MeshStandardMaterial({
     color: 0xe6d39a,
     metalness: 0.9,
@@ -596,18 +624,15 @@ const tetherMat = new THREE.MeshStandardMaterial({
 ballInfos.forEach(info => {
   const ball = createOrnamentBall(info.greeting.color, info.greeting.text);
 
-  // Начальный поворот: текст смотрит внутрь ёлки (снаружи видна изнанка)
   const inwardAngle = Math.atan2(-info.outward.z, -info.outward.x);
   const initialQuat = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, -inwardAngle);
 
-  // Поворот при показе: текст смотрит наружу, на камеру
   const outAngle = Math.atan2(info.outward.z, info.outward.x);
   const textQuat = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, -outAngle);
 
   ball.position.copy(info.position);
   ball.quaternion.copy(initialQuat);
 
-  // Золотая нить, соединяющая сучок и кольцо шара
   const tether = new THREE.Mesh(tetherGeo, tetherMat);
   ornamentGroup.add(tether);
 
@@ -626,16 +651,23 @@ ballInfos.forEach(info => {
   ornamentGroup.add(ball);
 });
 
+// Предвыделенные временные векторы — без аллокаций в кадре
+const _tStart = new THREE.Vector3();
+const _tEnd = new THREE.Vector3();
+const _tDelta = new THREE.Vector3();
+const UP_Y = new THREE.Vector3(0, 1, 0);
+
 function updateTether(ball) {
   const tether = ball.userData.tether;
   if (!tether) return;
-  const start = ball.userData.anchor;
-  const end = ball.position.clone().add(new THREE.Vector3(0, BALL_RADIUS + 0.17, 0));
-  const delta = end.clone().sub(start);
-  const len = Math.max(delta.length(), 0.01);
-  tether.position.copy(start);
+  _tStart.copy(ball.userData.anchor);
+  _tEnd.copy(ball.position);
+  _tEnd.y += BALL_RADIUS + 0.17;
+  _tDelta.subVectors(_tEnd, _tStart);
+  const len = Math.max(_tDelta.length(), 0.01);
+  tether.position.copy(_tStart);
   tether.scale.set(1, len, 1);
-  tether.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+  tether.quaternion.setFromUnitVectors(UP_Y, _tDelta.normalize());
 }
 
 ornaments.forEach(updateTether);
@@ -713,6 +745,10 @@ function startFlight(ball) {
     savedTarget = controls.target.clone();
   }
 
+  if (activeBall && activeBall !== ball) {
+    activeBall.quaternion.copy(activeBall.userData.initialQuat);
+  }
+
   activeBall = ball;
   const showcase = ball.userData.showcasePos;
   const outward = ball.userData.outward;
@@ -760,10 +796,14 @@ function startReturn() {
   backBtn?.classList.remove('visible');
 }
 
-// Защита от срабатывания клика при перетаскивании камеры
+// Защита от ложного клика при вращении камеры
 let pointerDownInfo = null;
 
 renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.button !== 0) {
+    pointerDownInfo = null;
+    return;
+  }
   pointerDownInfo = { x: e.clientX, y: e.clientY, t: performance.now() };
 });
 
@@ -775,10 +815,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   const moved = Math.hypot(dx, dy);
   pointerDownInfo = null;
 
-  // Если это было перетаскивание или долгое удержание — не считаем кликом
   if (moved > 6 || dt > 500) return;
-
-  // При активном шаре клики по сцене игнорируются (выход только по кнопке/ Esc)
   if (animating || activeBall) return;
 
   pointer.x = (e.clientX / innerWidth) * 2 - 1;
@@ -831,10 +868,9 @@ function animate() {
       if (anim.mode === 'to') {
         controls.target.copy(anim.endTarget);
         controls.minDistance = 1.15;
-        controls.maxDistance = FLY_DISTANCE + 1.3;
+        controls.maxDistance = FLY_DISTANCE + 2.2;
         controls.update();
       } else {
-        // Возврат завершён
         if (anim.ball) {
           anim.ball.position.copy(anim.ball.userData.initialPos);
           anim.ball.quaternion.copy(anim.ball.userData.initialQuat);
@@ -853,15 +889,12 @@ function animate() {
     controls.update();
   }
 
-  // Обновляем нити всех шаров (растягиваются при выдвижении шара)
   ornaments.forEach(updateTether);
 
-  // Звезда и ореол
   star.rotation.y += delta * 0.55;
   const pulse = 1 + Math.sin(performance.now() * 0.002) * 0.05;
   starHalo.scale.set(4.0 * pulse, 4.0 * pulse, 1);
 
-  // Снег
   const pos = snowGeo.attributes.position.array;
   const time = performance.now() * 0.001;
   for (let i = 0; i < SNOW_COUNT; i++) {
