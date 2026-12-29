@@ -1,1 +1,33 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>С Новым годом!</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { overflow: hidden; height: 100%; background: #03040a; }
+    canvas { display: block; }
+    #hint {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      color: rgba(255, 220, 160, 0.6);
+      font-family: Georgia, serif; font-size: 14px; letter-spacing: 0.05em;
+      pointer-events: none; user-select: none; transition: opacity 0.5s;
+    }
+    #hint.hidden { opacity: 0; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="hint">Кликните по шару, чтобы прочитать поздравление</div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
