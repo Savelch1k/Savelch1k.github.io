@@ -13,31 +13,30 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.3;
+renderer.toneMappingExposure = 0.98;
 document.body.appendChild(renderer.domElement);
 
-// ===================== LIGHTS =====================
-scene.add(new THREE.AmbientLight(0x9fb0d0, 0.75));
-scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x244a2c, 1.35));
+// ===================== LIGHTS (приглушённые, объёмные) =====================
+scene.add(new THREE.AmbientLight(0x8b9cc2, 0.34));
+scene.add(new THREE.HemisphereLight(0xc3d8ff, 0x1a3420, 0.58));
 
-const keyLight = new THREE.DirectionalLight(0xfff2dc, 2.7);
+const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.85);
 keyLight.position.set(10, 22, 14);
 scene.add(keyLight);
 
-const fillLight = new THREE.DirectionalLight(0xdfe9ff, 1.25);
-fillLight.position.set(12, 9, 18);
+const fillLight = new THREE.DirectionalLight(0xcfe0ff, 0.55);
+fillLight.position.set(12, 8, 18);
 scene.add(fillLight);
 
-const rimLight = new THREE.DirectionalLight(0x88aaff, 1.1);
+const rimLight = new THREE.DirectionalLight(0x88aaff, 0.78);
 rimLight.position.set(-12, 14, -12);
 scene.add(rimLight);
 
-// Тёплые точки для объёма
 const glowPoints = [
-  { pos: [0, 18, 0],   color: 0xffcc77, intensity: 45, distance: 20 },
-  { pos: [6, 8, 10],   color: 0xffaa55, intensity: 35, distance: 24 },
-  { pos: [-6, 11, -8], color: 0xffbb66, intensity: 28, distance: 22 },
-  { pos: [0, 5, 0],    color: 0xffaa66, intensity: 20, distance: 16 },
+  { pos: [0, 18, 0],   color: 0xffcc77, intensity: 16, distance: 20 },
+  { pos: [6, 8, 10],   color: 0xffaa55, intensity: 10, distance: 22 },
+  { pos: [-6, 11, -8], color: 0xffbb66, intensity: 8,  distance: 20 },
+  { pos: [0, 5, 0],    color: 0xffaa66, intensity: 6,  distance: 15 },
 ];
 glowPoints.forEach(({ pos, color, intensity, distance }) => {
   const l = new THREE.PointLight(color, intensity, distance, 2);
@@ -55,15 +54,17 @@ const TREE_TIERS = [
   { y: 14.5, radius: 0.7, height: 3.0 },
 ];
 
-function radiusAtY(y) {
-  for (let i = TREE_TIERS.length - 1; i >= 0; i--) {
-    const t = TREE_TIERS[i];
+// Максимальный радиус среди ВСЕХ активных ярусов на высоте y
+function outerRadiusAtY(y) {
+  let maxR = 0;
+  for (const t of TREE_TIERS) {
     if (y >= t.y && y <= t.y + t.height) {
       const hf = (y - t.y) / t.height;
-      return t.radius * (1 - hf);
+      const r = t.radius * (1 - hf);
+      if (r > maxR) maxR = r;
     }
   }
-  return 0;
+  return maxR;
 }
 
 // ===================== GREETINGS & BALL PLACEMENTS =====================
@@ -78,37 +79,64 @@ const greetings = [
   { color: 0xcc2288, text: 'Дядя, с праздником! Пусть год принесёт удачу и новые победы.' },
 ];
 
+const BALL_RADIUS = 0.62;
+const FLY_DISTANCE = 2.45;
+const LIFT = 2.0;
+const HANG_GAP = 0.42;
+const CORRIDOR_LENGTH = LIFT + FLY_DISTANCE + 1.6;
+const BALL_CLEAR = BALL_RADIUS + 0.45;
+const CORRIDOR_CLEAR = 0.95;
+
+// Спиральное расположение: 8 шаров с равным шагом по углу и высоте
 const ballPlacements = [
-  { y: 4.2,  angle: 0.4 },
-  { y: 5.8,  angle: 2.3 },
-  { y: 7.4,  angle: 4.7 },
-  { y: 8.7,  angle: 1.0 },
-  { y: 10.2, angle: 3.3 },
-  { y: 11.4, angle: 5.5 },
-  { y: 6.6,  angle: 3.9 },
-  { y: 9.4,  angle: 5.9 },
+  { y: 4.5,  angle: 0.55 },
+  { y: 5.7,  angle: 1.35 },
+  { y: 6.9,  angle: 2.15 },
+  { y: 8.1,  angle: 2.95 },
+  { y: 9.3,  angle: 3.75 },
+  { y: 10.5, angle: 4.55 },
+  { y: 11.7, angle: 5.35 },
+  { y: 12.9, angle: 6.15 },
 ];
 
-const BALL_RADIUS = 0.62;
+// Безопасный радиус шара: учитывает сферу вокруг шара и все активные ярусы
+function safeBallRadius(y) {
+  let maxR = 0;
+  const steps = 24;
+  for (let i = 0; i <= steps; i++) {
+    const dy = -BALL_RADIUS + (2 * BALL_RADIUS * i) / steps;
+    const yy = y + dy;
+    const hRadius = Math.sqrt(Math.max(0, BALL_RADIUS * BALL_RADIUS - dy * dy));
+    const coneR = outerRadiusAtY(yy);
+    maxR = Math.max(maxR, coneR + hRadius);
+  }
+  return maxR + 0.22;
+}
 
-// Вычисляем позиции шаров заранее — нужно для вырезания веток вокруг них
 const ballInfos = ballPlacements.map((bp, i) => {
-  const r = radiusAtY(bp.y) * 1.15 + 0.35;
-  const position = new THREE.Vector3(
-    Math.cos(bp.angle) * r,
-    bp.y,
-    Math.sin(bp.angle) * r
-  );
+  const r = safeBallRadius(bp.y);
   const outward = new THREE.Vector3(Math.cos(bp.angle), 0, Math.sin(bp.angle)).normalize();
+  const position = new THREE.Vector3(outward.x * r, bp.y, outward.z * r);
+  const showcasePos = position.clone().addScaledVector(outward, LIFT);
+  const anchor = position.clone().add(
+    new THREE.Vector3(0, BALL_RADIUS + 0.17 + HANG_GAP, 0)
+  );
+  const corridorEnd = position.clone().addScaledVector(outward, CORRIDOR_LENGTH);
+
   return {
-    ...bp,
+    y: bp.y,
+    angle: bp.angle,
     greeting: greetings[i % greetings.length],
-    position,
     outward,
+    position,
+    showcasePos,
+    anchor,
+    corridorEnd,
+    r,
   };
 });
 
-// Расстояние от точки до отрезка
+// ===================== DISTANCE HELPERS =====================
 function distPointSegment(point, a, b) {
   const ab = new THREE.Vector3().subVectors(b, a);
   const ap = new THREE.Vector3().subVectors(point, a);
@@ -117,29 +145,69 @@ function distPointSegment(point, a, b) {
   return point.distanceTo(proj);
 }
 
+// Точное расстояние между двумя отрезками в 3D
+function segSegDist(p1, q1, p2, q2) {
+  const d1 = new THREE.Vector3().subVectors(q1, p1);
+  const d2 = new THREE.Vector3().subVectors(q2, p2);
+  const r  = new THREE.Vector3().subVectors(p1, p2);
+  const a = d1.dot(d1);
+  const e = d2.dot(d2);
+  const f = d2.dot(r);
+  let s, t;
+
+  if (a <= 1e-6 && e <= 1e-6) return p1.distanceTo(p2);
+  if (a <= 1e-6) {
+    s = 0;
+    t = THREE.MathUtils.clamp(f / e, 0, 1);
+  } else {
+    const c = d1.dot(r);
+    if (e <= 1e-6) {
+      t = 0;
+      s = THREE.MathUtils.clamp(-c / a, 0, 1);
+    } else {
+      const b = d1.dot(d2);
+      const denom = a * e - b * b;
+      if (denom !== 0) s = THREE.MathUtils.clamp((b * f - c * e) / denom, 0, 1);
+      else s = 0;
+      t = (b * s + f) / e;
+      if (t < 0) {
+        t = 0;
+        s = THREE.MathUtils.clamp(-c / a, 0, 1);
+      } else if (t > 1) {
+        t = 1;
+        s = THREE.MathUtils.clamp((b - c) / a, 0, 1);
+      }
+    }
+  }
+  const c1 = p1.clone().addScaledVector(d1, s);
+  const c2 = p2.clone().addScaledVector(d2, t);
+  return c1.distanceTo(c2);
+}
+
 // ===================== TREE WITH BRANCHES =====================
 function createTree(ballInfos) {
   const group = new THREE.Group();
 
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: 0x2a7038,
-    roughness: 0.8,
+    color: 0x1e5a2c,
+    roughness: 0.86,
     metalness: 0.02,
-    emissive: 0x031208,
-    emissiveIntensity: 0.4,
+    emissive: 0x020a04,
+    emissiveIntensity: 0.15,
   });
 
   const branchMat = new THREE.MeshStandardMaterial({
-    color: 0x368046,
-    roughness: 0.82,
+    color: 0x2c703c,
+    roughness: 0.88,
     metalness: 0.02,
-    emissive: 0x041609,
-    emissiveIntensity: 0.4,
+    emissive: 0x031006,
+    emissiveIntensity: 0.15,
+    flatShading: true,
   });
 
   // Тело из конусов-ярусов
   TREE_TIERS.forEach(t => {
-    const geo = new THREE.ConeGeometry(t.radius, t.height, 24, 3);
+    const geo = new THREE.ConeGeometry(t.radius, t.height, 28, 3);
     const mesh = new THREE.Mesh(geo, bodyMat);
     mesh.position.y = t.y + t.height / 2;
     group.add(mesh);
@@ -152,17 +220,6 @@ function createTree(ballInfos) {
   );
   trunk.position.y = -0.8;
   group.add(trunk);
-
-  // Зоны, где ветки не должны появляться:
-  // сфера вокруг каждого шара + коридор наружу от шара (чтобы камера видела шар без помех)
-  const BALL_CLEAR = 1.18;
-  const CORRIDOR_CLEAR = 0.85;
-  const corridorPoints = [];
-  ballInfos.forEach(b => {
-    [1.5, 2.0, 2.5, 3.0, 3.5].forEach(d => {
-      corridorPoints.push(b.position.clone().addScaledVector(b.outward, d));
-    });
-  });
 
   const branchGeo = new THREE.ConeGeometry(1, 1, 7, 1);
   branchGeo.translate(0, 0.5, 0);
@@ -199,20 +256,16 @@ function createTree(ballInfos) {
         p.set(dir.x * r * 0.88, yWorld, dir.z * r * 0.88);
         tip.copy(p).addScaledVector(branchDir, length);
 
-        // Проверка: не мешает ли ветка шару или обзору
+        // Не допускаем ветки в сферу вокруг шара и в коридор обзора/подлёта
         let blocked = false;
-        for (let bi = 0; bi < ballInfos.length; bi++) {
-          if (distPointSegment(ballInfos[bi].position, p, tip) < BALL_CLEAR) {
+        for (const bi of ballInfos) {
+          if (distPointSegment(bi.position, p, tip) < BALL_CLEAR) {
             blocked = true;
             break;
           }
-        }
-        if (!blocked) {
-          for (let ci = 0; ci < corridorPoints.length; ci++) {
-            if (distPointSegment(corridorPoints[ci], p, tip) < CORRIDOR_CLEAR) {
-              blocked = true;
-              break;
-            }
+          if (segSegDist(p, tip, bi.position, bi.corridorEnd) < CORRIDOR_CLEAR) {
+            blocked = true;
+            break;
           }
         }
         if (blocked) continue;
@@ -229,6 +282,22 @@ function createTree(ballInfos) {
   matrices.forEach((mat, i) => instanced.setMatrixAt(i, mat));
   instanced.instanceMatrix.needsUpdate = true;
   group.add(instanced);
+
+  // Опорные сучки-подвесы для каждого шара
+  ballInfos.forEach(bi => {
+    const coneY = bi.y + 0.95;
+    const coneR = outerRadiusAtY(coneY) + 0.05;
+    const conePoint = new THREE.Vector3(bi.outward.x * coneR, coneY, bi.outward.z * coneR);
+    const dirSeg = bi.anchor.clone().sub(conePoint);
+    const len = dirSeg.length();
+    if (len > 0.01) {
+      const twig = new THREE.Mesh(branchGeo, branchMat);
+      twig.position.copy(conePoint);
+      twig.quaternion.setFromUnitVectors(up, dirSeg.normalize());
+      twig.scale.set(0.075, len, 0.075);
+      group.add(twig);
+    }
+  });
 
   return group;
 }
@@ -266,7 +335,7 @@ const star = new THREE.Mesh(
   new THREE.MeshStandardMaterial({
     color: 0xffd75e,
     emissive: 0xffa51f,
-    emissiveIntensity: 1.9,
+    emissiveIntensity: 1.7,
     metalness: 0.85,
     roughness: 0.18,
   })
@@ -295,14 +364,29 @@ const starHalo = new THREE.Sprite(new THREE.SpriteMaterial({
   color: 0xffcc77,
   blending: THREE.AdditiveBlending,
   transparent: true,
-  opacity: 0.85,
+  opacity: 0.8,
   depthWrite: false,
 }));
-starHalo.scale.set(4.2, 4.2, 1);
+starHalo.scale.set(4.0, 4.0, 1);
 starHalo.position.copy(star.position);
 scene.add(starHalo);
 
 // ===================== SNOW =====================
+function createSnowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0.8)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 const SNOW_COUNT = 800;
 const snowGeo = new THREE.BufferGeometry();
 const snowPositions = new Float32Array(SNOW_COUNT * 3);
@@ -315,10 +399,12 @@ for (let i = 0; i < SNOW_COUNT; i++) {
 }
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
 const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+  map: createSnowTexture(),
   color: 0xffffff,
-  size: 0.15,
+  size: 0.17,
   transparent: true,
-  opacity: 0.75,
+  opacity: 0.72,
+  alphaTest: 0.02,
   depthWrite: false,
 }));
 scene.add(snow);
@@ -353,26 +439,25 @@ function createOrnamentBall(colorHex, text) {
   ctx.fillStyle = hex;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Объёмный градиент в области текста
+  // Объёмный градиент
   const cx = canvas.width / 2;
   const cy = canvas.height / 2;
-  const grad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 620);
+  const grad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 640);
   grad.addColorStop(0, 'rgba(255,255,255,0.22)');
   grad.addColorStop(0.55, 'rgba(255,255,255,0.04)');
   grad.addColorStop(1, 'rgba(0,0,0,0.42)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Текст строго в центральной части канваса (≈86° по горизонтали),
-  // чтобы он весь помещался на видимой передней полусфере
-  const maxWidth = canvas.width * 0.24;
-  const maxHeight = canvas.height * 0.46;
+  // Текст в пределах ±45° от центра передней стороны
+  const maxWidth = canvas.width * 0.25;
+  const maxHeight = canvas.height * 0.52;
 
-  let fontSize = 40;
+  let fontSize = 44;
   let lines = [];
   let lineHeight = 0;
 
-  while (fontSize >= 22) {
+  while (fontSize >= 24) {
     ctx.font = `bold ${fontSize}px Georgia, serif`;
     lines = wrapText(ctx, text, maxWidth);
     lineHeight = Math.round(fontSize * 1.22);
@@ -404,7 +489,7 @@ function createOrnamentBall(colorHex, text) {
     map: texture,
     emissive: 0xffffff,
     emissiveMap: texture,
-    emissiveIntensity: 0.28,
+    emissiveIntensity: 0.26,
     metalness: 0.3,
     roughness: 0.32,
   });
@@ -420,11 +505,11 @@ function createOrnamentBall(colorHex, text) {
     emissiveIntensity: 0.25,
   });
 
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.12, 10), capMat);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 10), capMat);
   cap.position.y = BALL_RADIUS + 0.06;
   mesh.add(cap);
 
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.016, 6, 14), capMat);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.018, 6, 14), capMat);
   ring.position.y = BALL_RADIUS + 0.17;
   ring.rotation.x = Math.PI / 2;
   mesh.add(ring);
@@ -437,32 +522,62 @@ const ornaments = [];
 const ornamentGroup = new THREE.Group();
 scene.add(ornamentGroup);
 
+const tetherGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 6);
+tetherGeo.translate(0, 0.5, 0);
+const tetherMat = new THREE.MeshStandardMaterial({
+  color: 0xffd88a,
+  emissive: 0xffaa33,
+  emissiveIntensity: 0.55,
+  metalness: 0.8,
+  roughness: 0.3,
+});
+
 ballInfos.forEach(info => {
   const ball = createOrnamentBall(info.greeting.color, info.greeting.text);
 
-  // Изначально текст смотрит внутрь ёлки — снаружи видна «изнанка» шара.
-  // Поворот строго вокруг Y, поэтому текст всегда остаётся ровным.
-  const inward = info.outward.clone().multiplyScalar(-1);
-  const inwardAngle = Math.atan2(inward.z, inward.x);
+  // Начальный поворот: текст смотрит внутрь ёлки (снаружи видна изнанка)
+  const inwardAngle = Math.atan2(-info.outward.z, -info.outward.x);
   const initialQuat = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, -inwardAngle);
 
-  // При подлёте камера встаёт снаружи, и шар разворачивается текстом к ней
+  // Поворот при показе: текст смотрит наружу, на камеру
   const outAngle = Math.atan2(info.outward.z, info.outward.x);
   const textQuat = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, -outAngle);
 
   ball.position.copy(info.position);
   ball.quaternion.copy(initialQuat);
 
+  // Золотая нить, соединяющая сучок и кольцо шара
+  const tether = new THREE.Mesh(tetherGeo, tetherMat);
+  ornamentGroup.add(tether);
+
   ball.userData = {
-    initialQuat,
-    textQuat,
+    initialPos: info.position.clone(),
+    showcasePos: info.showcasePos.clone(),
+    initialQuat: initialQuat.clone(),
+    textQuat: textQuat.clone(),
     outward: info.outward.clone(),
+    anchor: info.anchor.clone(),
+    tether,
     greeting: info.greeting.text,
   };
 
   ornaments.push(ball);
   ornamentGroup.add(ball);
 });
+
+function updateTether(ball) {
+  const tether = ball.userData.tether;
+  if (!tether) return;
+  const start = ball.userData.anchor;
+  const end = ball.position.clone().add(new THREE.Vector3(0, BALL_RADIUS + 0.17, 0));
+  const delta = end.clone().sub(start);
+  const len = Math.max(delta.length(), 0.01);
+  tether.position.copy(start);
+  tether.scale.set(1, len, 1);
+  tether.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+}
+
+ornaments.forEach(updateTether);
 
 // ===================== CONTROLS =====================
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -479,6 +594,7 @@ controls.maxPolarAngle = Math.PI - 0.2;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const hintEl = document.getElementById('hint');
+const backBtn = document.getElementById('backBtn');
 
 let activeBall = null;
 let savedCamPos = null;
@@ -487,7 +603,6 @@ let savedTarget = null;
 let animating = false;
 let animProgress = 0;
 const ANIM_DURATION = 1.15;
-const FLY_DISTANCE = 2.75;
 
 const anim = {
   mode: 'to',
@@ -499,18 +614,19 @@ const anim = {
   endTarget: new THREE.Vector3(),
   startQuat: new THREE.Quaternion(),
   endQuat: new THREE.Quaternion(),
+  startBallPos: new THREE.Vector3(),
+  endBallPos: new THREE.Vector3(),
 };
 
 function easeInOut(t) {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
 
-// Контрольная точка дуги полёта — снаружи ёлки, чтобы не пролетать сквозь ветки
 function computeArcControl(p0, p1) {
   const mid = p0.clone().add(p1).multiplyScalar(0.5);
   const horiz = new THREE.Vector2(mid.x, mid.z);
   const r = horiz.length();
-  const minR = 10;
+  const minR = 10.5;
   if (r < minR && r > 0.0001) {
     horiz.multiplyScalar(minR / r);
   } else if (r <= 0.0001) {
@@ -536,37 +652,34 @@ function startFlight(ball) {
     savedTarget = controls.target.clone();
   }
 
-  if (activeBall && activeBall !== ball) {
-    activeBall.quaternion.copy(activeBall.userData.initialQuat);
-  }
-
   activeBall = ball;
-
-  // Камера встаёт с внешней стороны шара, на уровне его центра
-  const targetCamPos = ball.position.clone()
-    .addScaledVector(ball.userData.outward, FLY_DISTANCE);
+  const showcase = ball.userData.showcasePos;
+  const outward = ball.userData.outward;
 
   anim.mode = 'to';
   anim.ball = ball;
   anim.p0.copy(camera.position);
-  anim.p1.copy(targetCamPos);
+  anim.p1.copy(showcase).addScaledVector(outward, FLY_DISTANCE);
   anim.ctrl.copy(computeArcControl(anim.p0, anim.p1));
   anim.startTarget.copy(controls.target);
-  anim.endTarget.copy(ball.position);
+  anim.endTarget.copy(showcase);
   anim.startQuat.copy(ball.quaternion);
   anim.endQuat.copy(ball.userData.textQuat);
+  anim.startBallPos.copy(ball.position);
+  anim.endBallPos.copy(showcase);
 
   animating = true;
   animProgress = 0;
   controls.enabled = false;
   hintEl?.classList.add('hidden');
+  backBtn?.classList.add('visible');
 }
 
 function startReturn() {
   if (!activeBall || !savedCamPos) return;
+  if (animating && anim.mode === 'from') return;
 
   const ball = activeBall;
-  activeBall = null;
 
   anim.mode = 'from';
   anim.ball = ball;
@@ -577,39 +690,54 @@ function startReturn() {
   anim.endTarget.copy(savedTarget);
   anim.startQuat.copy(ball.quaternion);
   anim.endQuat.copy(ball.userData.initialQuat);
+  anim.startBallPos.copy(ball.position);
+  anim.endBallPos.copy(ball.userData.initialPos);
 
   animating = true;
   animProgress = 0;
   controls.enabled = false;
-
-  savedCamPos = null;
-  savedTarget = null;
+  backBtn?.classList.remove('visible');
 }
 
-function handleClick(event) {
-  if (animating) return;
+// Защита от срабатывания клика при перетаскивании камеры
+let pointerDownInfo = null;
 
-  pointer.x = (event.clientX / innerWidth) * 2 - 1;
-  pointer.y = -(event.clientY / innerHeight) * 2 + 1;
+renderer.domElement.addEventListener('pointerdown', e => {
+  pointerDownInfo = { x: e.clientX, y: e.clientY, t: performance.now() };
+});
+
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!pointerDownInfo) return;
+  const dx = e.clientX - pointerDownInfo.x;
+  const dy = e.clientY - pointerDownInfo.y;
+  const dt = performance.now() - pointerDownInfo.t;
+  const moved = Math.hypot(dx, dy);
+  pointerDownInfo = null;
+
+  // Если это было перетаскивание или долгое удержание — не считаем кликом
+  if (moved > 6 || dt > 500) return;
+
+  // При активном шаре клики по сцене игнорируются (выход только по кнопке/ Esc)
+  if (animating || activeBall) return;
+
+  pointer.x = (e.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  const hits = raycaster.intersectObjects(ornaments, false);
-
+  const hits = raycaster.intersectObjects(ornaments, true);
   if (hits.length > 0) {
-    const ball = hits[0].object;
-    if (ball === activeBall) {
-      startReturn();
-    } else {
-      startFlight(ball);
-    }
-  } else if (activeBall) {
+    let obj = hits[0].object;
+    while (obj && !ornaments.includes(obj)) obj = obj.parent;
+    if (obj) startFlight(obj);
+  }
+});
+
+backBtn?.addEventListener('click', () => startReturn());
+
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && activeBall && !(animating && anim.mode === 'from')) {
     startReturn();
   }
-}
-
-renderer.domElement.addEventListener('click', handleClick);
-addEventListener('keydown', e => {
-  if (e.key === 'Escape' && activeBall && !animating) startReturn();
 });
 
 // ===================== ANIMATE =====================
@@ -629,6 +757,7 @@ function animate() {
     controls.target.lerpVectors(anim.startTarget, anim.endTarget, t);
 
     if (anim.ball) {
+      anim.ball.position.lerpVectors(anim.startBallPos, anim.endBallPos, t);
       anim.ball.quaternion.slerpQuaternions(anim.startQuat, anim.endQuat, t);
     }
 
@@ -637,16 +766,39 @@ function animate() {
     if (animProgress >= 1) {
       animating = false;
       controls.enabled = true;
-      controls.update();
+
+      if (anim.mode === 'to') {
+        controls.target.copy(anim.endTarget);
+        controls.minDistance = 1.15;
+        controls.maxDistance = FLY_DISTANCE + 1.3;
+        controls.update();
+      } else {
+        // Возврат завершён
+        if (anim.ball) {
+          anim.ball.position.copy(anim.ball.userData.initialPos);
+          anim.ball.quaternion.copy(anim.ball.userData.initialQuat);
+        }
+        activeBall = null;
+        savedCamPos = null;
+        savedTarget = null;
+        controls.target.copy(anim.endTarget);
+        controls.minDistance = 1.2;
+        controls.maxDistance = 35;
+        controls.update();
+        hintEl?.classList.remove('hidden');
+      }
     }
   } else {
     controls.update();
   }
 
+  // Обновляем нити всех шаров (растягиваются при выдвижении шара)
+  ornaments.forEach(updateTether);
+
   // Звезда и ореол
   star.rotation.y += delta * 0.55;
   const pulse = 1 + Math.sin(performance.now() * 0.002) * 0.05;
-  starHalo.scale.set(4.2 * pulse, 4.2 * pulse, 1);
+  starHalo.scale.set(4.0 * pulse, 4.0 * pulse, 1);
 
   // Снег
   const pos = snowGeo.attributes.position.array;
